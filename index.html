@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Daily BS Monitoring — Final</title>
+
+<!-- jsPDF + AutoTable -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+:root{
+  --bg:#f6f9fc;
+  --sidebar:#0f4fa0;
+  --accent:#0b63d6;
+  --card:#ffffff;
+  --muted:#7b8aa3;
+  --danger:#c62828;
+  --radius:12px;
+  --shadow:0 8px 30px rgba(12,34,80,0.06);
+  font-family:Inter, "Segoe UI", Roboto, Arial, sans-serif;
+  color:#123;
+}
+
+/* reset & layout */
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);min-height:100vh}
+.app{display:flex;gap:20px;padding:18px}
+
+/* sidebar */
+.sidebar{
+  width:220px;background:linear-gradient(180deg,var(--sidebar),#103f8c);
+  color:white;border-radius:14px;padding:18px;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;
+}
+.brand{font-weight:800;font-size:18px;margin-bottom:6px;text-align:center}
+.small{font-size:13px;color:rgba(255,255,255,0.9);text-align:center}
+.nav{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.nav button{
+  background:transparent;border:none;color:rgba(255,255,255,0.95);text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer;font-weight:700;
+}
+.nav button.active{background:rgba(255,255,255,0.08)}
+.footer-note{margin-top:auto;font-size:12px;color:rgba(255,255,255,0.85);text-align:center}
+
+/* main area */
+.main{flex:1}
+.header{
+  height:64px;background:linear-gradient(90deg,#ffffff, #f7f9fb);
+  display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-radius:12px;
+  box-shadow:var(--shadow);
+}
+.header .title{font-size:20px;font-weight:800;color:var(--accent)}
+.header .profile{font-size:14px;color:var(--muted)}
+
+/* content */
+.container{margin-top:18px;display:grid;grid-template-columns:1fr;gap:18px}
+
+/* cards & kpis */
+.card{background:var(--card);padding:18px;border-radius:12px;box-shadow:var(--shadow)}
+.kpis{display:flex;gap:12px}
+.kpi{flex:1;background:#f7fbff;padding:14px;border-radius:10px;text-align:center}
+.kpi .num{font-size:20px;font-weight:800;color:var(--accent)}
+.kpi .lbl{font-size:13px;color:var(--muted);margin-top:6px}
+
+/* forms */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-grid .full{grid-column:1/-1}
+input, select{width:100%;padding:10px;border-radius:8px;border:1px solid #d6e1f3;background:#fff;font-size:14px}
+
+/* buttons */
+.btn{padding:10px 14px;border-radius:10px;border:2px solid var(--accent);background:transparent;color:var(--accent);font-weight:800;cursor:pointer}
+.btn.filled{background:var(--accent);color:white;border:none}
+.btn.danger{border-color:var(--danger);color:var(--danger)}
+.btn.ghost{background:transparent;border:1px dashed #d6e6ff;color:var(--accent)}
+
+/* records table */
+.controls{display:flex;gap:10px;align-items:center}
+.table-wrap{overflow:auto;border-radius:8px;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+thead th{background:var(--accent);color:white;padding:10px}
+tbody td{padding:10px;border-bottom:1px solid #edf2fb;background:white}
+.actions-row button{margin-right:6px}
+
+/* pager */
+.pager{display:flex;gap:8px;justify-content:center;padding:12px}
+
+/* modal */
+.modal-back{position:fixed;inset:0;background:rgba(10,20,40,0.45);display:none;align-items:center;justify-content:center}
+.modal{width:420px;background:white;padding:18px;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,0.25)}
+.close{margin-top:12px;display:flex;justify-content:flex-end}
+
+/* login screen */
+#loginScreen{position:fixed;inset:0;background:linear-gradient(180deg,#0f4fa0,#0b63d6);display:flex;align-items:center;justify-content:center}
+.login-box{width:360px;background:white;padding:24px;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,0.25)}
+.login-box h2{color:var(--sidebar);margin:0 0 8px;text-align:center}
+
+/* responsive */
+@media(max-width:900px){
+  .app{flex-direction:column;padding:12px}
+  .sidebar{width:100%;flex-direction:row;gap:12px;overflow:auto;padding:10px}
+  .main{width:100%}
+  .form-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN (visible until correct credentials) -->
+<div id="loginScreen">
+  <div class="login-box">
+    <h2>Clinic Login</h2>
+    <label>Username</label>
+    <input id="loginUser" placeholder="Username" />
+    <label style="margin-top:8px">Password</label>
+    <input id="loginPass" type="password" placeholder="Password" />
+    <div style="margin-top:12px;display:flex;gap:8px">
+      <button class="btn filled" onclick="loginNow()">Login</button>
+      <button class="btn" onclick="autoFill()">Fill</button>
+    </div>
+    <p id="loginError" style="color:var(--danger);display:none;margin-top:10px;text-align:center">Wrong username or password</p>
+    <p style="font-size:12px;color:#666;margin-top:8px;text-align:center">Username: <b>Admin</b>  Password: <b>Shahrukh@123</b></p>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="app" id="mainApp" style="display:none">
+  <aside class="sidebar">
+    <div class="brand">Clinic Panel</div>
+    <div class="small">Daily BS Monitoring</div>
+    <div class="nav">
+      <button id="navDashboard" class="active">Dashboard</button>
+      <button id="navAdd">Add Entry</button>
+      <button id="navRecords">Records</button>
+      <button id="navSettings">Settings</button>
+    </div>
+    <div class="footer-note">Offline • LocalStorage</div>
+  </aside>
+
+  <section class="main">
+    <div class="header">
+      <div class="title">Daily BS Monitoring — Final</div>
+      <div>
+        <span class="profile" id="profileName">Welcome — Admin</span>
+        <button onclick="logout()" style="margin-left:12px;padding:6px 10px;border-radius:8px;border:1px solid #d33;color:#d33;background:white;cursor:pointer">Logout</button>
+      </div>
+    </div>
+
+    <div class="container">
+
+      <!-- DASHBOARD -->
+      <div id="viewDashboard" class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3 style="margin:0">Overview</h3>
+          <div style="color:var(--muted);font-weight:700">Quick summary</div>
+        </div>
+
+        <div class="kpis" style="margin-top:14px">
+          <div class="kpi"><div class="num" id="kpToday">0</div><div class="lbl">Today</div></div>
+          <div class="kpi"><div class="num" id="kpMonth">0</div><div class="lbl">This Month</div></div>
+          <div class="kpi"><div class="num" id="kpTotal">0</div><div class="lbl">Total</div></div>
+        </div>
+
+        <div style="margin-top:14px" class="card">
+          <h4 style="margin:0 0 8px">Quick Add</h4>
+          <div class="form-grid">
+            <div class="full"><input id="quickName" placeholder="Patient name"></div>
+            <div><input id="quickAge" placeholder="Age"></div>
+            <div><select id="quickGender"><option value="">Gender</option><option>Male</option><option>Female</option></select></div>
+            <div class="full"><input id="quickArea" placeholder="Area"></div>
+            <div class="full"><input id="quickBs" placeholder="BS No (1,2,3...)"></div>
+          </div>
+          <div style="margin-top:10px"><button class="btn" onclick="quickAdd()">Quick Save</button></div>
+        </div>
+      </div>
+
+      <!-- ADD ENTRY -->
+      <div id="viewAdd" class="card" style="display:none">
+        <h3 style="margin-top:0">Add / Edit Entry</h3>
+        <div class="form-grid">
+          <div class="full"><label>Patient Name</label><input id="patientName" placeholder="Full name"></div>
+          <div><label>Age</label><input id="patientAge" placeholder="Age"></div>
+          <div><label>Gender</label><select id="patientGender"><option value="">Select Gender</option><option>Male</option><option>Female</option></select></div>
+          <div class="full"><label>Patient Area</label><input id="patientArea" placeholder="Area / locality"></div>
+          <div class="full"><label>BS Number</label><input id="bsNumber" placeholder="1,2,3..."></div>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:10px;align-items:center">
+          <button id="saveBtn" class="btn filled" onclick="saveEntry()">Save Entry</button>
+          <button id="cancelEditBtn" class="btn danger hidden" onclick="cancelEdit()">Cancel Edit</button>
+          <button class="btn" onclick="clearForm()">Clear</button>
+        </div>
+      </div>
+
+      <!-- RECORDS -->
+      <div id="viewRecords" class="card" style="display:none">
+        <div style="display:flex;align-items:center;gap:10px">
+          <h3 style="margin:0">Records</h3>
+          <div style="margin-left:12px;color:var(--muted);font-weight:700">(Browse & Export)</div>
+          <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+            <div class="filters">
+              <button class="btn" onclick="applyFilter('today')">Today</button>
+              <button class="btn" onclick="applyFilter('month')">This Month</button>
+              <button class="btn" onclick="applyFilter('all')">All</button>
+            </div>
+            <div class="search"><input id="search" placeholder="Search name / area..." oninput="renderRecords()" style="padding:8px;border-radius:8px;border:1px solid #d6e1f3"></div>
+            <div style="display:flex;gap:8px">
+              <button class="btn" onclick="exportCSV()">CSV</button>
+              <button class="btn" onclick="exportPDF()">PDF</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="margin-top:12px">
+          <table>
+            <thead><tr><th>#</th><th>Date</th><th>Time</th><th>Name</th><th>Age</th><th>Gender</th><th>Area</th><th>BS No</th><th>Actions</th></tr></thead>
+            <tbody id="recordsBody"></tbody>
+          </table>
+        </div>
+
+        <div class="pager" id="pager"></div>
+      </div>
+
+      <!-- settings -->
+      <div id="viewSettings" class="card" style="display:none">
+        <h3 style="margin-top:0">Settings</h3>
+        <div style="color:var(--muted)">LocalStorage data persists on this device. You can export or clear data below.</div>
+        <div style="margin-top:12px;display:flex;gap:10px">
+          <button class="btn" onclick="exportCSV()">Export CSV</button>
+          <button class="btn" onclick="exportPDF()">Export PDF</button>
+          <button class="btn danger" onclick="clearAll()">Clear All Data</button>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</div>
+
+<!-- modal -->
+<div id="modal" class="modal-back">
+  <div class="modal">
+    <h3 id="mTitle">Patient</h3>
+    <div id="mBody" style="margin-top:8px"></div>
+    <div class="close"><button class="btn" onclick="closeModal()">Close</button></div>
+  </div>
+</div>
+
+<script>
+/* -------------------------------
+   CONFIG: Login credentials
+   ------------------------------- */
+const CORRECT_USER = "Admin";
+const CORRECT_PASS = "Shahrukh@123";
+
+/* -------------------------------
+   Simple login logic
+   ------------------------------- */
+function autoFill(){
+  document.getElementById('loginUser').value = CORRECT_USER;
+  document.getElementById('loginPass').value = CORRECT_PASS;
+}
+function loginNow(){
+  const u = document.getElementById('loginUser').value.trim();
+  const p = document.getElementById('loginPass').value.trim();
+  if(u === CORRECT_USER && p === CORRECT_PASS){
+    localStorage.setItem('bs_logged_in','1');
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('mainApp').style.display = 'flex';
+    initApp();
+  } else {
+    document.getElementById('loginError').style.display = 'block';
+    setTimeout(()=>{ document.getElementById('loginError').style.display='none'; }, 2500);
+  }
+}
+function logout(){
+  localStorage.removeItem('bs_logged_in');
+  location.reload();
+}
+
+/* If already logged in */
+if(localStorage.getItem('bs_logged_in') === '1'){
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('mainApp').style.display = 'flex';
+  document.addEventListener('DOMContentLoaded', initApp);
+}
+
+/* -------------------------------
+   App logic: data, UI, features
+   ------------------------------- */
+function initApp(){
+  // Data store
+  window.db = JSON.parse(localStorage.getItem('bsDB') || '[]');
+
+  // UI elements and navigation
+  const navDashboard = document.getElementById('navDashboard');
+  const navAdd = document.getElementById('navAdd');
+  const navRecords = document.getElementById('navRecords');
+  const navSettings = document.getElementById('navSettings');
+
+  function resetNav(){ navDashboard.classList.remove('active'); navAdd.classList.remove('active'); navRecords.classList.remove('active'); navSettings.classList.remove('active'); }
+  navDashboard.onclick = ()=>{ resetNav(); navDashboard.classList.add('active'); showView('dashboard') }
+  navAdd.onclick = ()=>{ resetNav(); navAdd.classList.add('active'); showView('add') }
+  navRecords.onclick = ()=>{ resetNav(); navRecords.classList.add('active'); showView('records') }
+  navSettings.onclick = ()=>{ resetNav(); navSettings.classList.add('active'); showView('settings') }
+
+  window.editIndex = -1; // global for edit
+  window.currentFilter = 'all';
+  window.currentPage = 1;
+  const PAGE_SIZE = 8;
+
+  function showView(v){
+    document.getElementById('viewDashboard').style.display = v==='dashboard'?'block':'none';
+    document.getElementById('viewAdd').style.display = v==='add'?'block':'none';
+    document.getElementById('viewRecords').style.display = v==='records'?'block':'none';
+    document.getElementById('viewSettings').style.display = v==='settings'?'block':'none';
+    if(v==='records') renderRecords();
+  }
+
+  // initial
+  updateKpis();
+  renderRecords();
+  showView('dashboard');
+
+  /* ---------- Form functions ---------- */
+  window.clearForm = function(){
+    document.getElementById('patientName').value = '';
+    document.getElementById('patientAge').value = '';
+    document.getElementById('patientGender').value = '';
+    document.getElementById('patientArea').value = '';
+    document.getElementById('bsNumber').value = '';
+  };
+
+  window.saveEntry = function(){
+    const name = (document.getElementById('patientName').value||'').trim();
+    if(!name) return alert('Enter patient name');
+    const now = new Date();
+    const entry = {
+      dateISO: now.toISOString(),
+      time: now.toLocaleTimeString(),
+      name,
+      age: (document.getElementById('patientAge').value||'').trim(),
+      gender: document.getElementById('patientGender').value||'',
+      area: (document.getElementById('patientArea').value||'').trim(),
+      bs: (document.getElementById('bsNumber').value||'').trim()
+    };
+
+    if(editIndex === -1){
+      db.push(entry);
+      alert('Saved ✔️');
+    } else {
+      db[editIndex] = entry;
+      alert('Updated ✔️');
+      exitEditMode();
+    }
+    localStorage.setItem('bsDB', JSON.stringify(db));
+    clearForm();
+    updateKpis();
+    renderRecords();
+  };
+
+  window.quickAdd = function(){
+    const name = (document.getElementById('quickName').value||'').trim();
+    if(!name) return alert('Enter patient name');
+    const now = new Date();
+    const entry = {
+      dateISO: now.toISOString(),
+      time: now.toLocaleTimeString(),
+      name,
+      age: (document.getElementById('quickAge').value||'').trim(),
+      gender: document.getElementById('quickGender').value||'',
+      area: (document.getElementById('quickArea').value||'').trim(),
+      bs: (document.getElementById('quickBs').value||'').trim()
+    };
+    db.push(entry);
+    localStorage.setItem('bsDB', JSON.stringify(db));
+    document.getElementById('quickName').value=''; document.getElementById('quickAge').value=''; document.getElementById('quickArea').value=''; document.getElementById('quickBs').value='';
+    updateKpis(); renderRecords();
+    alert('Quick saved ✔️');
+  };
+
+  /* ---------- Edit/Delete ---------- */
+  window.enterEditMode = function(i){
+    if(i<0 || i>=db.length) return alert('Invalid record');
+    editIndex = i;
+    const e = db[i];
+    document.getElementById('patientName').value = e.name;
+    document.getElementById('patientAge').value = e.age;
+    document.getElementById('patientGender').value = e.gender;
+    document.getElementById('patientArea').value = e.area;
+    document.getElementById('bsNumber').value = e.bs;
+    // show Add view and cancel
+    resetNav(); navAdd.classList.add('active'); showView('add');
+    document.getElementById('cancelEditBtn').classList.remove('hidden');
+    document.getElementById('saveBtn').innerText = 'Update Entry';
+  };
+  window.exitEditMode = function(){
+    editIndex = -1;
+    document.getElementById('cancelEditBtn').classList.add('hidden');
+    document.getElementById('saveBtn').innerText = 'Save Entry';
+  };
+  window.cancelEdit = function(){
+    if(confirm('Cancel editing?')) { exitEditMode(); clearForm(); }
+  };
+  window.deleteRecord = function(i){
+    if(!confirm('Delete this record?')) return;
+    if(i<0 || i>=db.length) return alert('Invalid record');
+    db.splice(i,1);
+    localStorage.setItem('bsDB', JSON.stringify(db));
+    updateKpis(); renderRecords();
+  };
+
+  /* ---------- Summary (KPIs) ---------- */
+  function updateKpis(){
+    const now=new Date(), ty=now.getFullYear(), tm=now.getMonth(), td=now.getDate();
+    const today = db.filter(x=>{const d=new Date(x.dateISO); return d.getFullYear()==ty && d.getMonth()==tm && d.getDate()==td}).length;
+    const month = db.filter(x=>{const d=new Date(x.dateISO); return d.getFullYear()==ty && d.getMonth()==tm}).length;
+    document.getElementById('kpToday').innerText = today;
+    document.getElementById('kpMonth').innerText = month;
+    document.getElementById('kpTotal').innerText = db.length;
+  }
+  window.updateKpis = updateKpis;
+
+  /* ---------- Records: filter, search, pagination ---------- */
+  window.applyFilter = function(f){ currentFilter = f; currentPage = 1; renderRecords(); };
+
+  function getFilteredWithIndex(){
+    const q=(document.getElementById('search')?.value||'').toLowerCase().trim();
+    const now=new Date(), ty=now.getFullYear(), tm=now.getMonth(), td=now.getDate();
+    const results = [];
+    db.forEach((x, idx) => {
+      const d = new Date(x.dateISO);
+      if(currentFilter==='today'){ if(!(d.getFullYear()==ty && d.getMonth()==tm && d.getDate()==td)) return; }
+      else if(currentFilter==='month'){ if(!(d.getFullYear()==ty && d.getMonth()==tm)) return; }
+      if(q){
+        if(!((x.name||'').toLowerCase().includes(q) || (x.area||'').toLowerCase().includes(q))) return;
+      }
+      results.push({entry: x, index: idx});
+    });
+    return results;
+  }
+
+  window.renderRecords = function(){
+    const rowsWithIndex = getFilteredWithIndex();
+    const totalPages = Math.max(1, Math.ceil(rowsWithIndex.length / PAGE_SIZE));
+    if(currentPage>totalPages) currentPage = totalPages;
+    const start=(currentPage-1)*PAGE_SIZE;
+    const pageRows = rowsWithIndex.slice(start, start+PAGE_SIZE);
+
+    const tbody = document.getElementById('recordsBody'); tbody.innerHTML='';
+    pageRows.forEach((r,i)=>{
+      const e = r.entry;
+      const d = new Date(e.dateISO);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td style="width:40px">${start+i+1}</td>
+                      <td>${d.toLocaleDateString()}</td>
+                      <td>${e.time}</td>
+                      <td style="text-align:left;padding-left:8px">${esc(e.name)}</td>
+                      <td>${esc(e.age)}</td>
+                      <td>${esc(e.gender)}</td>
+                      <td>${esc(e.area)}</td>
+                      <td>${esc(e.bs)}</td>
+                      <td class="actions-row">
+                        <button class="btn" onclick="viewDetail(${r.index})">View</button>
+                        <button class="btn" onclick="enterEditMode(${r.index})">Edit</button>
+                        <button class="btn danger" onclick="deleteRecord(${r.index})">Delete</button>
+                      </td>`;
+      tbody.appendChild(tr);
+    });
+
+    // pager UI
+    const pager = document.getElementById('pager'); pager.innerHTML='';
+    if(totalPages>1){
+      const prev = document.createElement('button'); prev.textContent='Prev'; prev.onclick=()=>{ if(currentPage>1){currentPage--; renderRecords()} };
+      pager.appendChild(prev);
+      for(let p=1;p<=totalPages;p++){
+        const b=document.createElement('button'); b.textContent=p; b.onclick=(function(pp){return function(){currentPage=pp; renderRecords()}})(p);
+        if(p===currentPage) b.style.fontWeight='800';
+        pager.appendChild(b);
+      }
+      const next=document.createElement('button'); next.textContent='Next'; next.onclick=()=>{ if(currentPage<totalPages){currentPage++; renderRecords()} };
+      pager.appendChild(next);
+    }
+  };
+
+  /* ---------- Modal view ---------- */
+  window.viewDetail = function(dbIndex){
+    const r = db[dbIndex];
+    if(!r) return alert('Record not found');
+    const d = new Date(r.dateISO);
+    document.getElementById('mTitle').innerText = r.name || 'Patient';
+    document.getElementById('mBody').innerHTML = `
+      <div><b>Date:</b> ${d.toLocaleDateString()}</div>
+      <div><b>Time:</b> ${r.time}</div>
+      <div><b>Age:</b> ${esc(r.age)}</div>
+      <div><b>Gender:</b> ${esc(r.gender)}</div>
+      <div><b>Area:</b> ${esc(r.area)}</div>
+      <div><b>BS No:</b> ${esc(r.bs)}</div>
+    `;
+    document.getElementById('modal').style.display = 'flex';
+  };
+  window.closeModal = function(){ document.getElementById('modal').style.display = 'none'; };
+  document.getElementById('modal').addEventListener('click', function(e){ if(e.target === this) closeModal() });
+
+  /* ---------- Export CSV / PDF ---------- */
+  window.exportCSV = function(){
+    const rows = getFilteredWithIndex().map(r=>r.entry);
+    if(rows.length===0) return alert('No records to export');
+    const header = ['#','Date','Time','Name','Age','Gender','Area','BS No'];
+    const lines = [header.join(',')];
+    rows.forEach((r,i)=>{
+      const d=new Date(r.dateISO);
+      const cols=[i+1, `"${d.toLocaleDateString()}"`, `"${r.time}"`, `"${r.name}"`, `"${r.age}"`, `"${r.gender}"`, `"${r.area}"`, `"${r.bs}"`];
+      lines.push(cols.join(','));
+    });
+    const blob=new Blob([lines.join('\n')],{type:'text/csv'}); const url=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download='bs-records.csv'; a.click(); URL.revokeObjectURL(url);
+  };
+
+  window.exportPDF = function(){
+    const { jsPDF } = window.jspdf; const doc = new jsPDF('p','pt','a4');
+    doc.setFontSize(16); doc.text('BS Monthly Report',40,40);
+    const rows = getFilteredWithIndex().map((r,i)=>{ const d=new Date(r.entry.dateISO); return [i+1, d.toLocaleDateString(), r.entry.time, r.entry.name, r.entry.age, r.entry.gender, r.entry.area, r.entry.bs]});
+    doc.autoTable({ head:[['#','Date','Time','Name','Age','Gender','Area','BS No']], body:rows, startY:70, styles:{fontSize:10} });
+    doc.save('bs-records.pdf');
+  };
+
+  /* ---------- Utilities ---------- */
+  window.clearAll = function(){ if(confirm('Clear ALL local records?')){ db=[]; localStorage.setItem('bsDB', JSON.stringify(db)); updateKpis(); renderRecords(); alert('Cleared') } };
+  function esc(s){ return (s===undefined||s===null)?'':String(s) }
+  window.esc = esc;
+
+  /* Persist on unload */
+  window.addEventListener('beforeunload', ()=>localStorage.setItem('bsDB', JSON.stringify(db)));
+} // end initApp
+
+/* If user was logged in at load, initApp already called above */
+
+/* small helper to close modal from global scope */
+function closeModal(){ document.getElementById('modal').style.display = 'none'; }
+
+/* If user opens page and is not logged in, login screen remains visible */
+</script>
+</body>
+</html>
